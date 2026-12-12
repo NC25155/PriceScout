@@ -14,7 +14,7 @@ PriceScout is a Python + Streamlit project for exploring grocery listings, compa
 - Search and category filters
 - Bahrain retailer links and area filters
 - Unit-price normalization (kg / litre / piece / roll where package information is available)
-- Source-linked retailer price snapshots checked 13 November 2026, alongside validated live LuLu catalogue rows when available
+- Retailer links clearly distinguish individual product pages from store catalogues and delivery menus
 - Monthly household categories: bulk rice (10 kg / 20 kg), flour, sugar, cooking oil, laundry detergent, fabric softener, cleaning products, tissues and toilet rolls
 - Regular grocery categories: chicken, eggs, milk, frozen food, vegetables, canned goods and breakfast staples
 - Discount calculations only when the retailer listing supplies both current and original prices
@@ -23,7 +23,7 @@ PriceScout is a Python + Streamlit project for exploring grocery listings, compa
 
 ## Data and history
 
-The app includes dated, source-linked listing snapshots checked on 13 November 2026. It also attempts to collect public LuLu catalogue information and caches a successful fetch for up to six hours. Snapshot prices are not a live stock guarantee; open the retailer source link before buying.
+The app combines dated retailer listing snapshots with public LuLu catalogue rows when the live collection succeeds. Product links are labelled as individual product pages only when the URL identifies a product; category pages and delivery menus are labelled as store catalogues/menus. Snapshot prices are not live quotes, so check the retailer page before buying.
 
 A separate GitHub Actions job appends a dated observation at most once per product/store/day to a CSV file committed to the repository. The automated collector is currently LuLu-only. Store To Door and HyperMax rows in the snapshot are manually checked listing observations, not automated feeds.
 
