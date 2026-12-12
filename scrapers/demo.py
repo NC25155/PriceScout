@@ -189,7 +189,7 @@ ROWS = [
     ("Puck Cheese Triangles", "Milk & Dairy", "LuLu", 0.720, None, 0.24, "kg", "240 g", LULU_EXCLUSIVE),
     ("Tomato", "Fruits & Vegetables", "LuLu", 0.330, None, 0.5, "kg", "500 g", LULU_EXCLUSIVE),
     ("Cucumber", "Fruits & Vegetables", "LuLu", 0.135, None, 0.5, "kg", "500 g", LULU_EXCLUSIVE),
-    ("LuLu Butter Jeera Biscuits", "Snacks", "LuLu", 0.790, 0.990, 0.72, "kg", "8 x 90 g", LULU_EXCLUSIVE),
+    ("LuLu Butter Jeera Biscuits", "Snacks", "LuLu", 1.020, None, 720, "g", "8 x 90 g", "https://gcc.luluhypermarket.com/en-bh/lulu-butter-jeera-biscuits-8-90-g/p/2027879-ch1/"),
 ]
 
 def demo_products():
@@ -221,7 +221,7 @@ def demo_products():
     # This product was rechecked against the current LuLu product listing.
     # Keep its observation date separate from the older catalogue snapshot date.
     for item in products:
-        if item["product_name"] == "Kleenex Daily Care Facial Tissue" and item["store"] == "LuLu":
+        if item["product_name"] in {"Kleenex Daily Care Facial Tissue", "LuLu Butter Jeera Biscuits"} and item["store"] == "LuLu":
             item["collected_at"] = "2026-12-10"
             item["checked_at"] = "2026-12-10"
             item["data_status"] = "Recently verified retailer listing"
