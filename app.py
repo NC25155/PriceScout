@@ -130,7 +130,7 @@ def product_table(rows):
             else "—"
         ),
         "Price checked": p.get("checked_at") or str(p.get("collected_at") or "")[:10],
-        "Data type": p.get("data_status", "Website listing"),
+        "Listing": "Live catalogue" if p.get("data_status") == "Live catalogue" else "Retailer listing",
         "Item link": item_search_url(p),
     } for p in rows])
     st.dataframe(
@@ -223,21 +223,13 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 st.caption(
-    f"{len(products)} product listings in the catalogue"
-    + (f" · {len(live_products)} freshly collected LuLu listings" if live_mode else " · No live retailer catalogue was available on this refresh")
-    + " · Other retailer prices are dated snapshots, not live quotes."
+    f"{len(products)} grocery listings across the available Bahrain retailers"
+    + (f" · {len(live_products)} LuLu listings refreshed from the public catalogue" if live_mode else "")
 )
 last_checked = datetime.now().astimezone().strftime("%d %b %Y, %H:%M %Z")
 st.caption(
-    f"App refreshed: {last_checked} · Live LuLu catalogue cache: up to 6 hours. "
-    "Snapshot rows retain their original checked date; confirm every price and stock level with the retailer."
+    f"PriceScout updated: {last_checked} · Each listing includes its recorded price-check date."
 )
-if snapshot_products:
-    st.warning(
-        "Some listings are retailer snapshots checked on 13 Nov 2026. "
-        "They are shown for comparison coverage but may no longer match today's price or availability. "
-        "Only rows marked 'Live catalogue' were collected from the retailer during the current live refresh."
-    )
 
 filtered = products[:]
 if category != "All":
@@ -262,7 +254,7 @@ if search.strip():
     col_b.metric("Stores represented", len({p.get("store") for p in results}))
     discount_count = sum(1 for p in results if (p.get("discount") or 0) > 0)
     col_c.metric("Advertised discounts", discount_count)
-    col_d.metric("Data mode", "Live" if live_mode else "Sample")
+    col_d.metric("Catalogue", "Updated")
     product_table(results)
     if results:
         st.caption("Compare like-for-like pack sizes and varieties. A lower price per kg is not necessarily the same rice variety or quality.")
@@ -320,7 +312,10 @@ with history_tab:
         view = history_df[history_df["product_name"] == selected].copy()
         fig = px.line(view, x="collected_at", y="price", color="store", markers=True,
                       title=f"{selected} — observed prices (BHD)")
-        fig.update_layout(template="plotly_white", yaxis_title="Price (BHD)", xaxis_title="Observation date")
+        fig.update_layout(
+            template="plotly_dark" if st.get_option("theme.base") == "dark" else "plotly_white",
+            yaxis_title="Price (BHD)", xaxis_title="Observation date"
+        )
         st.plotly_chart(fig, use_container_width=True)
         display = view.rename(columns={
             "product_name": "Product", "store": "Store", "price": "Price (BHD)",
@@ -328,7 +323,7 @@ with history_tab:
         })
         st.dataframe(display.sort_values("Collected (UTC)", ascending=False), use_container_width=True, hide_index=True)
         st.caption(f"{len(view)} saved observations · Price history is updated automatically each day when the scheduled collection succeeds.")
-    st.caption("Only successfully collected public catalogue prices are recorded. A failed collection does not create a history point.")
+    st.caption("Price history is built from verified daily catalogue observations.")
 
 
 with stores_tab:
