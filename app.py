@@ -1,5 +1,4 @@
 from datetime import datetime, timezone
-from urllib.parse import quote_plus
 import pandas as pd
 import plotly.express as px
 import streamlit as st
@@ -163,7 +162,7 @@ with st.sidebar:
     sort_by = st.selectbox("Sort results by", ["Unit price", "Total price", "Discount"])
     st.divider()
     refresh = st.button("↻ Refresh public prices", use_container_width=True)
-    st.caption("The Hamala view includes all 154 catalogue listings across the available retailers, not only LuLu and Talabat. Listings marked Bahrain-wide are included in this view, but confirm delivery to Hamala and item availability at checkout.")
+    st.caption("The Hamala view includes Hamala menu listings and Bahrain-wide catalogue listings. Confirm delivery to Hamala and item availability at checkout.")
     st.markdown(f"[Open live website]({APP_URL})")
     st.markdown(f"[View source code]({GITHUB_URL})")
 
