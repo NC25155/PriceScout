@@ -81,65 +81,60 @@ def load_live_catalog():
         return [], str(exc)
 
 
-def item_search_url(product):
-    """Open a verified product detail page, or search for the exact item.
-
-    Category/store landing pages are not presented as if they were product
-    pages. A direct link is accepted only when it looks like a product detail
-    URL (LuLu's /p/ route or an explicit item_url supplied by a scraper).
-    """
-    direct_url = product.get("item_url")
-    if direct_url:
-        return direct_url
-
-    source_url = product.get("source_url") or ""
-    if "/p/" in source_url:
-        return source_url
-
-    product_name = product.get("product_name", "").strip()
-    store = product.get("store", "").strip()
-    if product_name:
-        query = " ".join(part for part in (product_name, store, "Bahrain") if part)
-        return "https://www.google.com/search?q=" + quote_plus(query)
-    return source_url
+def item_link_details(product):
+    """Return a truthful retailer destination and describe its specificity."""
+    url = str(product.get("item_url") or product.get("source_url") or "").strip()
+    if not url:
+        return "", "No link available"
+    from urllib.parse import urlparse
+    parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return "", "No link available"
+    path = parsed.path.casefold()
+    is_product_page = any(part in path for part in ("/p/", "/product/", "/products/", "/item/"))
+    return url, "Product page" if is_product_page else "Store catalogue / menu"
 
 
 def product_table(rows):
     if not rows:
         st.info("No matching products in this view.")
         return
-    frame = pd.DataFrame([{
-        "Product": p.get("product_name", ""),
-        "Store": p.get("store", ""),
-        "Area": (
-            f'Bahrain-wide listing (included in {area} view)'
-            if p.get("city") == "All Bahrain" and area != "All Bahrain"
-            else "Bahrain-wide listing" if p.get("city") == "All Bahrain"
-            else p.get("city", "Not specified")
-        ),
-        "Pack": p.get("pack_description") or "Pack not identified",
-        "Price (BHD)": p.get("price"),
-        "Unit price": (
-            f'{p["unit_price"]:.3f} BHD/{p["unit"]}'
-            if p.get("unit_price") is not None and p.get("unit")
-            else "Not available"
-        ),
-        "Discount": (
-            f'{p["discount"]:.1f}%'
-            if p.get("discount") is not None and p.get("discount") > 0
-            else "—"
-        ),
-        "Price checked": p.get("checked_at") or str(p.get("collected_at") or "")[:10],
-        "Listing": "Live catalogue" if p.get("data_status") == "Live catalogue" else "Retailer listing",
-        "Item link": item_search_url(p),
-    } for p in rows])
+    records = []
+    for p in rows:
+        retailer_url, link_type = item_link_details(p)
+        records.append({
+            "Product": p.get("product_name", ""),
+            "Store": p.get("store", ""),
+            "Area": (
+                f'Bahrain-wide listing (included in {area} view)'
+                if p.get("city") == "All Bahrain" and area != "All Bahrain"
+                else "Bahrain-wide listing" if p.get("city") == "All Bahrain"
+                else p.get("city", "Not specified")
+            ),
+            "Pack": p.get("pack_description") or "Pack not identified",
+            "Price (BHD)": p.get("price"),
+            "Unit price": (
+                f'{p["unit_price"]:.3f} BHD/{p["unit"]}'
+                if p.get("unit_price") is not None and p.get("unit")
+                else "Not available"
+            ),
+            "Discount": (
+                f'{p["discount"]:.1f}%'
+                if p.get("discount") is not None and p.get("discount") > 0
+                else "—"
+            ),
+            "Price checked": p.get("checked_at") or str(p.get("collected_at") or "")[:10],
+            "Listing": "Live catalogue" if p.get("data_status") == "Live catalogue" else "Retailer listing",
+            "Link type": link_type,
+            "Retailer link": retailer_url,
+        })
     st.dataframe(
         frame,
         use_container_width=True,
         hide_index=True,
         column_config={
             "Price (BHD)": st.column_config.NumberColumn("Price (BHD)", format="%.3f"),
-            "Item link": st.column_config.LinkColumn("Retailer page", display_text="Open retailer"),
+            "Retailer link": st.column_config.LinkColumn("Retailer page", display_text="Open retailer"),
         },
     )
 
@@ -248,7 +243,7 @@ results = compare_products(filtered, criterion) if filtered else []
 # Keep the comparison area hidden until the user searches for a product.
 if search.strip():
     st.subheader(f"🔎 Price comparison for “{search.strip()}”")
-    st.caption("One tap opens the verified product page when available; otherwise it searches Google for the exact product and retailer.")
+    st.caption("Direct product pages are labelled separately from retailer catalogues or store menus.")
     col_a, col_b, col_c, col_d = st.columns(4)
     col_a.metric("Products in view", len(results))
     col_b.metric("Stores represented", len({p.get("store") for p in results}))
