@@ -82,16 +82,26 @@ def load_live_catalog():
 
 
 def item_search_url(product):
-    """Use a verified product URL, otherwise search Google for that exact item and retailer."""
+    """Open a verified product detail page, or search for the exact item.
+
+    Category/store landing pages are not presented as if they were product
+    pages. A direct link is accepted only when it looks like a product detail
+    URL (LuLu's /p/ route or an explicit item_url supplied by a scraper).
+    """
     direct_url = product.get("item_url")
     if direct_url:
         return direct_url
+
+    source_url = product.get("source_url") or ""
+    if "/p/" in source_url:
+        return source_url
+
     product_name = product.get("product_name", "").strip()
     store = product.get("store", "").strip()
     if product_name:
         query = " ".join(part for part in (product_name, store, "Bahrain") if part)
         return "https://www.google.com/search?q=" + quote_plus(query)
-    return product.get("source_url") or ""
+    return source_url
 
 
 def product_table(rows):
@@ -168,9 +178,25 @@ if refresh:
 with st.spinner("Checking the public catalogue…"):
     live_products, live_error = load_live_catalog()
 
-# Use source-backed catalogue snapshots even when the live scraper is
-# unavailable. Add live LuLu rows when the scraper can validate them.
+# Keep retailer snapshots available for breadth, but never let an older
+# snapshot duplicate a product/store/pack that was freshly collected.
 snapshot_products = demo_products()
+def product_identity(product):
+    name = " ".join(str(product.get("product_name") or "").casefold().split())
+    store = " ".join(str(product.get("store") or "").casefold().split())
+    quantity = product.get("quantity")
+    unit = str(product.get("unit") or "").casefold()
+    return (name, store, quantity, unit)
+
+live_keys = {product_identity(p) for p in live_products}
+snapshot_products = [
+    p for p in snapshot_products
+    if product_identity(p) not in live_keys
+]
+for product in snapshot_products:
+    product["data_status"] = "Dated snapshot — 13 Nov 2026"
+for product in live_products:
+    product["data_status"] = "Live catalogue"
 products = snapshot_products + live_products
 live_mode = bool(live_products)
 
@@ -197,12 +223,21 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 st.caption(
-    f"{len(snapshot_products)} priced product listings in the catalogue"
-    + (f" · plus {len(live_products)} validated live LuLu listings" if live_mode else "")
-    + " · Prices are snapshots; confirm the item and stock with the retailer."
+    f"{len(products)} product listings in the catalogue"
+    + (f" · {len(live_products)} freshly collected LuLu listings" if live_mode else " · No live retailer catalogue was available on this refresh")
+    + " · Other retailer prices are dated snapshots, not live quotes."
 )
 last_checked = datetime.now().astimezone().strftime("%d %b %Y, %H:%M %Z")
-st.caption(f"Page checked: {last_checked} · Live catalogue cache: up to 6 hours · Retailer snapshot prices are dated and may change.")
+st.caption(
+    f"App refreshed: {last_checked} · Live LuLu catalogue cache: up to 6 hours. "
+    "Snapshot rows retain their original checked date; confirm every price and stock level with the retailer."
+)
+if snapshot_products:
+    st.warning(
+        "Some listings are retailer snapshots checked on 13 Nov 2026. "
+        "They are shown for comparison coverage but may no longer match today's price or availability. "
+        "Only rows marked 'Live catalogue' were collected from the retailer during the current live refresh."
+    )
 
 filtered = products[:]
 if category != "All":
