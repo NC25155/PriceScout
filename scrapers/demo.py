@@ -172,7 +172,7 @@ ROWS = [
     ("Comfort Fabric Softener Spring Dew", "Laundry", "LuLu", 1.845, None, 2.9, "L", "2.9 L", LULU_SAVERS),
     ("LuLu Antiseptic Disinfectant", "Cleaning", "LuLu", 1.980, None, 1, "L", "2 x 500 ml", LULU_SAVERS),
     ("Windex Glass Cleaner Value Pack", "Cleaning", "LuLu", 2.770, None, 1.5, "L", "2 x 750 ml", LULU_SAVERS),
-    ("Kleenex Daily Care Facial Tissue", "Paper & Tissue", "LuLu", 1.295, 2.590, 850, "sheets", "5 x 170 sheets", LULU_SAVERS),
+    ("Kleenex Daily Care Facial Tissue", "Paper & Tissue", "LuLu", 2.665, None, 850, "sheets", "5 x 170 sheets", "https://gcc.luluhypermarket.com/en-bh/kleenex-daily-care-facial-tissue-2ply-value-pack-5-170-sheets/p/1762818"),
     ("Kleenex Extra Dry Toilet Tissue", "Paper & Tissue", "LuLu", 3.500, None, 12, "rolls", "9 + 3 rolls", LULU_SAVERS),
     ("Kleenex Dry Soft Toilet Tissue", "Paper & Tissue", "LuLu", 5.140, None, 20, "rolls", "16 + 4 rolls", LULU_SAVERS),
     ("LuLu Softouch Facial Tissue", "Paper & Tissue", "LuLu", 1.945, None, 1000, "sheets", "5 x 200 sheets", LULU_EXCLUSIVE),
@@ -218,7 +218,13 @@ def demo_products():
         ("MAZA Sunflower Oil", "Order Maza"): 5,
         ("Maza Basmati Rice XL", "Order Maza"): 10,
     }
+    # This product was rechecked against the current LuLu product listing.
+    # Keep its observation date separate from the older catalogue snapshot date.
     for item in products:
+        if item["product_name"] == "Kleenex Daily Care Facial Tissue" and item["store"] == "LuLu":
+            item["collected_at"] = "2026-12-10"
+            item["checked_at"] = "2026-12-10"
+            item["data_status"] = "Recently verified retailer listing"
         deal = published_deals.get((item["product_name"], item["store"]))
         if deal is not None:
             item["discount_percent"] = deal
