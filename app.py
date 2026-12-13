@@ -81,17 +81,34 @@ def load_live_catalog():
 
 
 def item_link_details(product):
-    """Return a truthful retailer destination and describe its specificity."""
-    url = str(product.get("item_url") or product.get("source_url") or "").strip()
-    if not url:
+    """Prefer a real product page; otherwise open a Google search for this exact item."""
+    from urllib.parse import urlencode, urlparse
+
+    candidates = [
+        str(product.get("item_url") or "").strip(),
+        str(product.get("source_url") or "").strip(),
+    ]
+    for url in candidates:
+        if not url:
+            continue
+        parsed = urlparse(url)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            continue
+        path = parsed.path.casefold()
+        is_product_page = any(
+            marker in path
+            for marker in ("/p/", "/product/", "/products/", "/item/", "/dp/", "/sku/")
+        )
+        if is_product_page:
+            return url, "Direct product page"
+
+    product_name = str(product.get("product_name") or "").strip()
+    store_name = str(product.get("store") or "").strip()
+    search_terms = " ".join(part for part in (product_name, store_name, "Bahrain") if part)
+    if not product_name:
         return "", "No link available"
-    from urllib.parse import urlparse
-    parsed = urlparse(url)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        return "", "No link available"
-    path = parsed.path.casefold()
-    is_product_page = any(part in path for part in ("/p/", "/product/", "/products/", "/item/"))
-    return url, "Product page" if is_product_page else "Store catalogue / menu"
+    google_url = "https://www.google.com/search?" + urlencode({"q": search_terms})
+    return google_url, "Google product search"
 
 
 def product_table(rows):
@@ -104,12 +121,7 @@ def product_table(rows):
         records.append({
             "Product": p.get("product_name", ""),
             "Store": p.get("store", ""),
-            "Area": (
-                f'Bahrain-wide listing (included in {area} view)'
-                if p.get("city") == "All Bahrain" and area != "All Bahrain"
-                else "Bahrain-wide listing" if p.get("city") == "All Bahrain"
-                else p.get("city", "Not specified")
-            ),
+            "Area": p.get("city") or "Not specified",
             "Pack": p.get("pack_description") or "Pack not identified",
             "Price (BHD)": p.get("price"),
             "Unit price": (
@@ -125,7 +137,7 @@ def product_table(rows):
             "Price checked": p.get("checked_at") or str(p.get("collected_at") or "")[:10],
             "Listing": "Live catalogue" if p.get("data_status") == "Live catalogue" else "Retailer listing",
             "Link type": link_type,
-            "Retailer link": retailer_url,
+            "Item link": retailer_url,
         })
     frame = pd.DataFrame(records)
 
@@ -135,7 +147,7 @@ def product_table(rows):
         hide_index=True,
         column_config={
             "Price (BHD)": st.column_config.NumberColumn("Price (BHD)", format="%.3f"),
-            "Retailer link": st.column_config.LinkColumn("Retailer page", display_text="Open retailer"),
+            "Item link": st.column_config.LinkColumn("Item link", display_text="Open item"),
         },
     )
 
@@ -155,7 +167,7 @@ with st.sidebar:
         "Coffee & Tea", "Spices & Condiments", "Dates & Dried Fruit",
     ]
     category = st.selectbox("Category", categories)
-    area = st.selectbox("Area / delivery zone", [
+    area = st.selectbox("Price location (verified)", [
         "All Bahrain", "Manama", "Muharraq", "Hidd", "Riffa", "Isa Town",
         "Hamad Town", "Sitra", "Hamala", "Saar", "Budaiya", "Juffair",
         "Seef", "Tubli", "A'ali", "Amwaj Islands", "Arad", "Janabiyah",
@@ -164,7 +176,7 @@ with st.sidebar:
     sort_by = st.selectbox("Sort results by", ["Unit price", "Total price", "Discount"])
     st.divider()
     refresh = st.button("↻ Refresh public prices", use_container_width=True)
-    st.caption("The Hamala view includes Hamala menu listings and Bahrain-wide catalogue listings. Confirm delivery to Hamala and item availability at checkout.")
+    st.caption("Area views show only listings explicitly tied to that area. Bahrain-wide catalogue prices appear only under All Bahrain.")
     st.markdown(f"[Open live website]({APP_URL})")
     st.markdown(f"[View source code]({GITHUB_URL})")
 
@@ -201,7 +213,7 @@ size_scope = products[:]
 if category != "All":
     size_scope = [p for p in size_scope if p.get("category") == category]
 if area != "All Bahrain":
-    size_scope = [p for p in size_scope if p.get("city") in ("All Bahrain", area)]
+    size_scope = [p for p in size_scope if p.get("city") == area]
 size_options = sorted({
     str(p.get("pack_description")).strip()
     for p in size_scope
@@ -222,6 +234,19 @@ st.caption(
     f"{len(products)} grocery listings across the available Bahrain retailers"
     + (f" · {len(live_products)} LuLu listings refreshed from the public catalogue" if live_mode else "")
 )
+
+if area != "All Bahrain":
+    verified_local_count = sum(1 for product in products if product.get("city") == area)
+    if verified_local_count:
+        st.info(
+            f"Showing {verified_local_count} listings explicitly tagged for {area}. "
+            "Bahrain-wide prices are excluded from this area view."
+        )
+    else:
+        st.warning(
+            f"No verified product prices are currently tagged for {area}. "
+            "Choose All Bahrain to see Bahrain-wide catalogue prices; they are not confirmed branch-specific prices."
+        )
 last_checked = datetime.now().astimezone().strftime("%d %b %Y, %H:%M %Z")
 st.caption(
     f"PriceScout updated: {last_checked} · Each listing includes its recorded price-check date."
@@ -231,7 +256,7 @@ filtered = products[:]
 if category != "All":
     filtered = [p for p in filtered if p.get("category") == category]
 if area != "All Bahrain":
-    filtered = [p for p in filtered if p.get("city") in ("All Bahrain", area)]
+    filtered = [p for p in filtered if p.get("city") == area]
 if size_filter != "All sizes":
     filtered = [p for p in filtered if str(p.get("pack_description", "")).strip() == size_filter]
 if search.strip():
@@ -261,7 +286,7 @@ category_products = products[:]
 if category != "All":
     category_products = [p for p in category_products if p.get("category") == category]
 if area != "All Bahrain":
-    category_products = [p for p in category_products if p.get("city") in ("All Bahrain", area)]
+    category_products = [p for p in category_products if p.get("city") == area]
 if size_filter != "All sizes":
     category_products = [p for p in category_products if str(p.get("pack_description", "")).strip() == size_filter]
 category_results = compare_products(category_products, criterion) if category_products else []
