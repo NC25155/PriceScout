@@ -5,7 +5,7 @@ from pathlib import Path
 from scrapers.lulu import collect_lulu
 
 OUTPUT = Path("data/pricescout_history.csv")
-FIELDS = ["product_name", "store", "price", "collected_at", "source_url"]
+FIELDS = ["product_name", "store", "city", "price", "collected_at", "source_url"]
 
 def main():
     products = collect_lulu()
@@ -19,18 +19,21 @@ def main():
         with OUTPUT.open("r", newline="", encoding="utf-8") as handle:
             for row in csv.DictReader(handle):
                 existing.append(row)
-                seen.add((row.get("product_name"), row.get("store"), (row.get("collected_at") or "")[:10]))
+                row["city"] = row.get("city") or "All Bahrain"
+                seen.add((row.get("product_name"), row.get("store"), row["city"], (row.get("collected_at") or "")[:10]))
 
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     added = 0
     for product in valid:
         stamp = product.get("collected_at") or now
-        key = (product["product_name"], product["store"], stamp[:10])
+        city = product.get("city") or "All Bahrain"
+        key = (product["product_name"], product["store"], city, stamp[:10])
         if key in seen:
             continue
         existing.append({
             "product_name": product["product_name"],
             "store": product["store"],
+            "city": city,
             "price": f'{float(product["price"]):.3f}',
             "collected_at": stamp,
             "source_url": product.get("source_url") or "",
