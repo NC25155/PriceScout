@@ -4,7 +4,6 @@ import plotly.express as px
 import streamlit as st
 
 from core.comparator import compare_products
-from scrapers.demo import demo_products
 from scrapers.lulu import collect_lulu
 
 APP_URL = "https://pricescout-wx3xtlw5pd82ijvlixf95w.streamlit.app/"
@@ -135,7 +134,7 @@ def product_table(rows):
                 else "—"
             ),
             "Price checked": p.get("checked_at") or str(p.get("collected_at") or "")[:10],
-            "Listing": "Live catalogue" if p.get("data_status") == "Live catalogue" else "Recently re-verified",
+            "Listing": p.get("data_status") or "Unverified",
             "Link type": link_type,
             "Item link": retailer_url,
         })
@@ -176,7 +175,7 @@ with st.sidebar:
     sort_by = st.selectbox("Sort results by", ["Unit price", "Total price", "Discount"])
     st.divider()
     refresh = st.button("↻ Refresh public prices", use_container_width=True)
-    st.caption("Only live catalogue prices and recently re-verified listings are shown as current. Older saved snapshots are hidden until rechecked. Area views require an explicit area match.")
+    st.caption("Only prices collected from the live Bahrain retailer catalogue are shown as current. Older manually recorded listings are excluded until they can be checked again. Area views require an explicit area match.")
     st.markdown(f"[Open live website]({APP_URL})")
     st.markdown(f"[View source code]({GITHUB_URL})")
 
@@ -188,25 +187,9 @@ with st.spinner("Checking the public catalogue…"):
 
 # Only show live catalogue rows and explicitly re-verified snapshots as current prices.
 # Older snapshots are not current prices and must not be presented as buy-now data.
-snapshot_products = [
-    product for product in demo_products()
-    if product.get("data_status") == "Recently verified retailer listing"
-]
-def product_identity(product):
-    name = " ".join(str(product.get("product_name") or "").casefold().split())
-    store = " ".join(str(product.get("store") or "").casefold().split())
-    quantity = product.get("quantity")
-    unit = str(product.get("unit") or "").casefold()
-    return (name, store, quantity, unit)
-
-live_keys = {product_identity(p) for p in live_products}
-snapshot_products = [
-    p for p in snapshot_products
-    if product_identity(p) not in live_keys
-]
-for product in live_products:
-    product["data_status"] = "Live catalogue"
-products = snapshot_products + live_products
+# Current-price comparisons use only prices collected from the live retailer catalogue.
+# Historical/manual snapshots are not current prices and are excluded from comparisons.
+products = live_products
 live_mode = bool(live_products)
 
 # Offer pack-size filtering based on the selected category and area.
