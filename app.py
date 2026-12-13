@@ -324,8 +324,19 @@ with history_tab:
     except (FileNotFoundError, pd.errors.EmptyDataError):
         history_df = pd.DataFrame(columns=["product_name", "store", "price", "collected_at", "source_url"])
 
+    if "city" not in history_df.columns:
+        history_df["city"] = "All Bahrain"
+    else:
+        history_df["city"] = history_df["city"].fillna("All Bahrain")
+
+    if area != "All Bahrain":
+        history_df = history_df[history_df["city"] == area]
+
     if history_df.empty:
-        st.info("Price history is still being built. PriceScout's automatic collector is scheduled to check prices every day and add a history point after each successful collection. The chart will appear once observations have been saved.")
+        if area == "All Bahrain":
+            st.info("No price-history observations have been saved yet. The daily collector will add Bahrain-wide observations after a successful catalogue collection.")
+        else:
+            st.info(f"No verified price-history observations are saved for {area}. Bahrain-wide observations are kept separate and are not shown as local prices.")
     else:
         history_df["collected_at"] = pd.to_datetime(history_df["collected_at"], errors="coerce", utc=True)
         history_products = sorted(history_df["product_name"].dropna().unique().tolist())
@@ -340,7 +351,7 @@ with history_tab:
         st.plotly_chart(fig, use_container_width=True)
         display = view.rename(columns={
             "product_name": "Product", "store": "Store", "price": "Price (BHD)",
-            "collected_at": "Collected (UTC)", "source_url": "Source"
+            "collected_at": "Collected (UTC)", "city": "Area", "source_url": "Source"
         })
         st.dataframe(display.sort_values("Collected (UTC)", ascending=False), use_container_width=True, hide_index=True)
         st.caption(f"{len(view)} saved observations · Price history is updated automatically each day when the scheduled collection succeeds.")
