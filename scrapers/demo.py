@@ -182,7 +182,7 @@ ROWS = [
     ("Bahrain Fresh White Eggs Large", "Eggs", "LuLu", 2.160, None, 30, "pcs", "30 pieces", LULU_EXCLUSIVE),
     ("Al Safi UHT Full Fat Milk", "Milk & Dairy", "LuLu", 1.750, None, 4, "L", "4 x 1 L", LULU_SAVERS),
     ("LuLu Frozen Chicken Breast", "Chicken", "LuLu", 4.110, None, 2, "kg", "2 kg", LULU_EXCLUSIVE),
-    ("Tanmiah Fresh Whole Chicken", "Chicken", "LuLu", 1.630, 1.825, 1, "kg", "1 kg", LULU_EXCLUSIVE),
+    ("Tanmiah Fresh Whole Chicken", "Chicken", "LuLu", 1.950, None, 1, "kg", "1 kg", "https://gcc.luluhypermarket.com/en-bh/tanmiah-fresh-whole-chicken-1-kg/p/567362/"),
     ("Al Ain French Fries", "Frozen Food", "LuLu", 2.255, None, 2, "kg", "2 kg", LULU_EXCLUSIVE),
     ("LuLu White Oats", "Breakfast", "LuLu", 1.635, None, 1, "kg", "1 kg", LULU_EXCLUSIVE),
     ("Al Ain Tomato Paste Value Pack", "Canned Goods", "LuLu", 1.225, None, 1.08, "kg", "8 x 135 g", LULU_EXCLUSIVE),
@@ -222,6 +222,10 @@ def demo_products():
     # This product was rechecked against the current LuLu product listing.
     # Keep its observation date separate from the older catalogue snapshot date.
     for item in products:
+        if item["product_name"] == "Tanmiah Fresh Whole Chicken" and item["store"] == "LuLu":
+            item["collected_at"] = "2026-12-13"
+            item["checked_at"] = "2026-12-13"
+            item["data_status"] = "Recently verified retailer listing"
         if item["product_name"] in {"Kleenex Daily Care Facial Tissue", "LuLu Butter Jeera Biscuits"} and item["store"] == "LuLu":
             item["collected_at"] = "2026-12-10"
             item["checked_at"] = "2026-12-10"
