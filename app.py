@@ -215,7 +215,7 @@ def filter_for_area(rows, selected_area):
 
 
 # Offer pack-size filtering based on the selected category and area.
-size_scope = filter_for_area(products, area)
+size_scope = filter_for_area(products + offer_catalogue, area)
 if category != "All":
     size_scope = [p for p in size_scope if p.get("category") == category]
 size_options = sorted({
