@@ -127,6 +127,8 @@ def product_table(rows):
             "Link type": link_type,
             "Retailer link": retailer_url,
         })
+    frame = pd.DataFrame(records)
+
     st.dataframe(
         frame,
         use_container_width=True,
