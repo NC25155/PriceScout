@@ -365,6 +365,10 @@ with stores_tab:
     st.caption("Browse known supermarket locations by area. Store presence does not mean every branch carries every item; product prices are shown separately only when a retailer listing has been captured.")
 
     store_rows = [
+        ("Nesto Supermarket — Askar branch", "Askar, Building 1493, Road 5228, Block 952 — branch location verified", "https://www.google.com/maps/search/?api=1&query=Nesto+Supermarket+Askar+Bahrain"),
+        ("Ramez Supermarket — Askar branch", "Askar, Hawar Highway — branch location verified", "https://www.google.com/maps/search/?api=1&query=Ramez+Supermarket+Askar+Bahrain"),
+        ("Riffa Mart — Askar", "Ras Zuwayed / Askar, Block 952, Road 5228 — local store listing", "https://www.google.com/maps/search/?api=1&query=Riffa+Mart+Askar+Bahrain"),
+        ("Eazy Market — Askar", "Askar — local supermarket listing", "https://www.google.com/maps/search/?api=1&query=Eazy+Market+Askar+Bahrain"),
         ("Alosra", "Saar, Janabiyah, Amwaj Islands, Juffair, Riffa, Durrat Al Bahrain", "https://www.alosraonline.com/"),
         ("Nesto Hypermarket", "Hamad Town, Hamala, Manama, Riffa, Askar, Salmabad, Tubli, Muharraq", "https://www.google.com/maps/search/?api=1&query=Nesto+Hypermarket+Bahrain"),
         ("Midway Supermarket", "Diyar Al Muharraq, Hamala, Manama, Muharraq, Riffa, Arad, Zallaq", "https://www.google.com/maps/search/?api=1&query=Midway+Supermarket+Bahrain"),
@@ -394,7 +398,7 @@ with stores_tab:
         hide_index=True,
         column_config={"Store page": st.column_config.LinkColumn("Store page", display_text="Open store")},
     )
-    st.caption("Location coverage is based on published store directories and delivery-area listings. Always confirm the nearest branch or delivery eligibility before ordering.")
+    st.caption("Askar branch locations are listed separately where a public branch listing or address confirms the location. This verifies store presence only, not the prices or stock of individual products. Confirm product prices with the store before buying.")
 
 with about_tab:
     st.subheader("About PriceScout")
