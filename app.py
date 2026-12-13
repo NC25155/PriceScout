@@ -4,6 +4,7 @@ import plotly.express as px
 import streamlit as st
 
 from core.comparator import compare_products
+from scrapers.demo import demo_products
 from scrapers.lulu import collect_lulu
 
 APP_URL = "https://pricescout-wx3xtlw5pd82ijvlixf95w.streamlit.app/"
@@ -189,6 +190,11 @@ with st.spinner("Checking the public catalogue…"):
 # Older snapshots are not current prices and must not be presented as buy-now data.
 # Current-price comparisons use only prices collected from the live retailer catalogue.
 # Historical/manual snapshots are not current prices and are excluded from comparisons.
+# Keep saved retailer listings available for the Offers tab,
+# but exclude their unverified prices from current-price comparisons.
+offer_catalogue = demo_products()
+for product in live_products:
+    product["data_status"] = "Live catalogue"
 products = live_products
 live_mode = bool(live_products)
 
@@ -281,15 +287,21 @@ offers_tab, category_tab, history_tab, stores_tab, about_tab = st.tabs([
 
 with offers_tab:
     st.subheader("Discounts")
-    st.caption("Showing available discounts for the selected category and area, independent of the search box.")
-    # Calculate discounts before filtering: raw scraper rows do not yet contain
-    # the derived "discount" field.
-    # Offers are based on the selected category and area, not narrowed by
-    # the product search box. Include retailer-published percentage deals too.
-    offer_candidates = compare_products(category_products, "discount")
+    st.caption("Saved retailer offers are restored here, separately from live price comparisons. Saved prices are historical listings and should be checked on the retailer page before purchase.")
+    offer_scope = offer_catalogue + live_products
+    if category != "All":
+        offer_scope = [p for p in offer_scope if p.get("category") == category]
+    if area != "All Bahrain":
+        offer_scope = [p for p in offer_scope if p.get("city") == area]
+    if size_filter != "All sizes":
+        offer_scope = [p for p in offer_scope if str(p.get("pack_description", "")).strip() == size_filter]
+    offer_candidates = compare_products(offer_scope, "discount")
     offers = [p for p in offer_candidates if (p.get("discount") or 0) > 0]
+    for offer in offers:
+        if offer.get("data_status") != "Live catalogue":
+            offer["data_status"] = "Saved offer — verify retailer"
     if not offers:
-        st.info("No verified discounted products are available in this view.")
+        st.info("No offer listings with a published discount are available in this view.")
     else:
         product_table(offers)
 
