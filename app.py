@@ -204,8 +204,6 @@ snapshot_products = [
     p for p in snapshot_products
     if product_identity(p) not in live_keys
 ]
-for product in snapshot_products:
-    product["data_status"] = "Dated snapshot — 13 Nov 2026"
 for product in live_products:
     product["data_status"] = "Live catalogue"
 products = snapshot_products + live_products
