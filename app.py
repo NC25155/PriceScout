@@ -135,7 +135,7 @@ def product_table(rows):
                 else "—"
             ),
             "Price checked": p.get("checked_at") or str(p.get("collected_at") or "")[:10],
-            "Listing": "Live catalogue" if p.get("data_status") == "Live catalogue" else "Retailer listing",
+            "Listing": "Live catalogue" if p.get("data_status") == "Live catalogue" else "Recently re-verified",
             "Link type": link_type,
             "Item link": retailer_url,
         })
@@ -176,7 +176,7 @@ with st.sidebar:
     sort_by = st.selectbox("Sort results by", ["Unit price", "Total price", "Discount"])
     st.divider()
     refresh = st.button("↻ Refresh public prices", use_container_width=True)
-    st.caption("Area views show only listings explicitly tied to that area. Bahrain-wide catalogue prices appear only under All Bahrain.")
+    st.caption("Only live catalogue prices and recently re-verified listings are shown as current. Older saved snapshots are hidden until rechecked. Area views require an explicit area match.")
     st.markdown(f"[Open live website]({APP_URL})")
     st.markdown(f"[View source code]({GITHUB_URL})")
 
@@ -186,9 +186,12 @@ if refresh:
 with st.spinner("Checking the public catalogue…"):
     live_products, live_error = load_live_catalog()
 
-# Keep retailer snapshots available for breadth, but never let an older
-# snapshot duplicate a product/store/pack that was freshly collected.
-snapshot_products = demo_products()
+# Only show live catalogue rows and explicitly re-verified snapshots as current prices.
+# Older snapshots are not current prices and must not be presented as buy-now data.
+snapshot_products = [
+    product for product in demo_products()
+    if product.get("data_status") == "Recently verified retailer listing"
+]
 def product_identity(product):
     name = " ".join(str(product.get("product_name") or "").casefold().split())
     store = " ".join(str(product.get("store") or "").casefold().split())
