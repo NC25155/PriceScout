@@ -121,7 +121,7 @@ def product_table(rows):
         records.append({
             "Product": p.get("product_name", ""),
             "Store": p.get("store", ""),
-            "Area": p.get("city") or "Not specified",
+            "Area": p.get("display_area") or p.get("city") or "Not specified",
             "Pack": p.get("pack_description") or "Pack not identified",
             "Price (BHD)": p.get("price"),
             "Unit price": (
@@ -167,7 +167,7 @@ with st.sidebar:
         "Coffee & Tea", "Spices & Condiments", "Dates & Dried Fruit",
     ]
     category = st.selectbox("Category", categories)
-    area = st.selectbox("Price location (verified)", [
+    area = st.selectbox("Browse prices for area", [
         "All Bahrain", "Manama", "Muharraq", "Hidd", "Riffa", "Isa Town",
         "Hamad Town", "Sitra", "Hamala", "Saar", "Budaiya", "Juffair",
         "Seef", "Tubli", "A'ali", "Amwaj Islands", "Arad", "Janabiyah",
@@ -176,7 +176,7 @@ with st.sidebar:
     sort_by = st.selectbox("Sort results by", ["Unit price", "Total price", "Discount"])
     st.divider()
     refresh = st.button("↻ Refresh public prices", use_container_width=True)
-    st.caption("Only prices collected from the live Bahrain retailer catalogue are shown as current. Older manually recorded listings are excluded until they can be checked again. Area views require an explicit area match.")
+    st.caption("Area views include listings tagged for that area plus Bahrain-wide catalogue listings. Bahrain-wide prices are not confirmed for a specific branch.")
     st.markdown(f"[Open live website]({APP_URL})")
     st.markdown(f"[View source code]({GITHUB_URL})")
 
@@ -198,12 +198,26 @@ for product in live_products:
 products = live_products
 live_mode = bool(live_products)
 
+
+def filter_for_area(rows, selected_area):
+    """Include Bahrain-wide listings in city views without claiming branch verification."""
+    if selected_area == "All Bahrain":
+        return [dict(row, display_area=row.get("city") or "Not specified") for row in rows]
+
+    visible = []
+    for row in rows:
+        row_city = str(row.get("city") or "All Bahrain").strip()
+        if row_city == selected_area:
+            visible.append(dict(row, display_area=selected_area))
+        elif row_city == "All Bahrain":
+            visible.append(dict(row, display_area="Bahrain-wide — not branch verified"))
+    return visible
+
+
 # Offer pack-size filtering based on the selected category and area.
-size_scope = products[:]
+size_scope = filter_for_area(products, area)
 if category != "All":
     size_scope = [p for p in size_scope if p.get("category") == category]
-if area != "All Bahrain":
-    size_scope = [p for p in size_scope if p.get("city") == area]
 size_options = sorted({
     str(p.get("pack_description")).strip()
     for p in size_scope
@@ -226,27 +240,20 @@ st.caption(
 )
 
 if area != "All Bahrain":
-    verified_local_count = sum(1 for product in products if product.get("city") == area)
-    if verified_local_count:
-        st.info(
-            f"Showing {verified_local_count} listings explicitly tagged for {area}. "
-            "Bahrain-wide prices are excluded from this area view."
-        )
-    else:
-        st.warning(
-            f"No verified product prices are currently tagged for {area}. "
-            "Choose All Bahrain to see Bahrain-wide catalogue prices; they are not confirmed branch-specific prices."
-        )
+    exact_local_count = sum(1 for product in products if product.get("city") == area)
+    bahrain_wide_count = sum(1 for product in products if product.get("city") == "All Bahrain")
+    st.info(
+        f"Showing {exact_local_count} listings tagged for {area} and "
+        f"{bahrain_wide_count} Bahrain-wide listings. Bahrain-wide prices are not confirmed for a branch in {area}."
+    )
 last_checked = datetime.now().astimezone().strftime("%d %b %Y, %H:%M %Z")
 st.caption(
     f"PriceScout updated: {last_checked} · Each listing includes its recorded price-check date."
 )
 
-filtered = products[:]
+filtered = filter_for_area(products, area)
 if category != "All":
     filtered = [p for p in filtered if p.get("category") == category]
-if area != "All Bahrain":
-    filtered = [p for p in filtered if p.get("city") == area]
 if size_filter != "All sizes":
     filtered = [p for p in filtered if str(p.get("pack_description", "")).strip() == size_filter]
 if search.strip():
@@ -272,11 +279,9 @@ if search.strip():
 
 # Build the category view independently of the search box so this tab always
 # shows every item in the selected category (and selected area).
-category_products = products[:]
+category_products = filter_for_area(products, area)
 if category != "All":
     category_products = [p for p in category_products if p.get("category") == category]
-if area != "All Bahrain":
-    category_products = [p for p in category_products if p.get("city") == area]
 if size_filter != "All sizes":
     category_products = [p for p in category_products if str(p.get("pack_description", "")).strip() == size_filter]
 category_results = compare_products(category_products, criterion) if category_products else []
@@ -288,11 +293,9 @@ offers_tab, category_tab, history_tab, stores_tab, about_tab = st.tabs([
 with offers_tab:
     st.subheader("Discounts")
     st.caption("Saved retailer offers are restored here, separately from live price comparisons. Saved prices are historical listings and should be checked on the retailer page before purchase.")
-    offer_scope = offer_catalogue + live_products
+    offer_scope = filter_for_area(offer_catalogue + live_products, area)
     if category != "All":
         offer_scope = [p for p in offer_scope if p.get("category") == category]
-    if area != "All Bahrain":
-        offer_scope = [p for p in offer_scope if p.get("city") == area]
     if size_filter != "All sizes":
         offer_scope = [p for p in offer_scope if str(p.get("pack_description", "")).strip() == size_filter]
     offer_candidates = compare_products(offer_scope, "discount")
@@ -326,7 +329,10 @@ with history_tab:
         history_df["city"] = history_df["city"].fillna("All Bahrain")
 
     if area != "All Bahrain":
-        history_df = history_df[history_df["city"] == area]
+        history_df = history_df[history_df["city"].isin([area, "All Bahrain"])].copy()
+        history_df["city"] = history_df["city"].map(
+            lambda city: area if city == area else "Bahrain-wide — not branch verified"
+        )
 
     if history_df.empty:
         if area == "All Bahrain":
